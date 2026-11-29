@@ -1,0 +1,86 @@
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { parseDigialm } = require('./parser');
+
+const PORT = process.env.PORT || 3000;
+const MAX = 8 * 1024 * 1024;
+// Only these domains are fetched (protects against SSRF). Extend with the ALLOWED_HOSTS env variable.
+const ALLOWED = (process.env.ALLOWED_HOSTS || 'digialm.com').split(',').map(s => s.trim());
+
+function checkUrl(raw) {
+  let u;
+  try { u = new URL(raw); } catch { throw new Error('That link is not valid.'); }
+  const ok = ALLOWED.some(h => u.hostname === h || u.hostname.endsWith('.' + h));
+  if (!['http:', 'https:'].includes(u.protocol) || !ok || u.port || u.username)
+    throw new Error('This website is not supported yet. Save the page and use "Upload file" instead.');
+  return u;
+}
+
+async function fetchSheet(raw) {
+  let u = checkUrl(raw);
+  const signal = AbortSignal.timeout(20000);
+  for (let hop = 0; hop < 4; hop++) {
+    const r = await fetch(u, { redirect: 'manual', signal, headers: { 'User-Agent': 'Mozilla/5.0' } });
+    if (r.status >= 300 && r.status < 400) { u = checkUrl(new URL(r.headers.get('location'), u).href); continue; }
+    if (!r.ok) throw new Error(`The response sheet could not be opened (status ${r.status}). The link may have expired.`);
+    const chunks = []; let size = 0;
+    for await (const c of r.body) {
+      size += c.length;
+      if (size > MAX) throw new Error('The page is too large.');
+      chunks.push(c);
+    }
+    return { html: Buffer.concat(chunks).toString('utf8'), url: u.href };
+  }
+  throw new Error('Too many redirects.');
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = []; let size = 0;
+    req.on('data', c => {
+      size += c.length;
+      if (size > MAX * 1.5) { reject(new Error('The file is too large.')); req.destroy(); return; }
+      chunks.push(c);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+
+const hits = new Map(); // simple rate limit: 20 request / minute / IP
+setInterval(() => hits.clear(), 60000).unref();
+const send = (res, code, type, body) => {
+  res.writeHead(code, { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff' }); res.end(body);
+};
+const FILES = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'],
+  '/exams.js': ['exams.js', 'text/javascript'], '/score.js': ['score.js', 'text/javascript'],
+  '/style.css': ['style.css', 'text/css'],
+  '/analysis.js': ['analysis.js', 'text/javascript'],
+  '/card.js': ['card.js', 'text/javascript'], '/demo.html': ['demo.html', 'text/html'] };
+
+http.createServer(async (req, res) => {
+  const route = req.url.split('?')[0];
+  if (req.method === 'POST' && route === '/api/analyze') {
+    try {
+      // behind a hosting proxy, set TRUST_PROXY=1 so each visitor gets a separate limit
+      const forwarded = process.env.TRUST_PROXY && req.headers['x-forwarded-for'];
+      const ip = forwarded ? forwarded.split(',')[0].trim() : req.socket.remoteAddress;
+      hits.set(ip, (hits.get(ip) || 0) + 1);
+      if (hits.get(ip) > 20) throw new Error('Too many requests. Please try again in a minute.');
+      const { url, html } = JSON.parse(await readBody(req));
+      const sheet = html ? { html } : await fetchSheet(String(url || '').trim());
+      const data = parseDigialm(sheet.html, sheet.url);
+      if (!data.questions.length) throw new Error('No questions were found. Only TCS iON / Digialm response sheets are supported right now.');
+      send(res, 200, 'application/json', JSON.stringify(data));
+    } catch (e) {
+      const msg = e.name === 'TimeoutError' || e.message === 'fetch failed'
+        ? 'Could not connect to the website. Please save the page and use "Upload file".' : e.message;
+      send(res, 400, 'application/json', JSON.stringify({ error: msg }));
+    }
+    return;
+  }
+  const f = FILES[route];
+  if (!f) return send(res, 404, 'text/plain', 'Not found');
+  send(res, 200, f[1] + '; charset=utf-8', fs.readFileSync(path.join(__dirname, 'public', f[0])));
+}).listen(PORT, () => console.log(`Running at http://localhost:${PORT}`));
