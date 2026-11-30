@@ -50,6 +50,15 @@
   </form>
 
   <section id="result" hidden>
+    <div class="card savebox">
+      <h2>Your scorecard</h2>
+      <small>Your name and exam name are printed on the card. We fill them from your sheet when possible, and you can correct them. Roll number is never printed.</small>
+      <label>Your name<input id="cardName" maxlength="40" placeholder="Type your name" autocomplete="name"></label>
+      <label>Exam name<input id="cardExam" maxlength="60" placeholder="Type your exam name"></label>
+      <canvas id="shot" role="img" aria-label="Preview of your scorecard"></canvas>
+      <button type="button" id="saveImage">🏅 Save scorecard (PNG)</button>
+      <p id="imageMsg" role="status"></p>
+    </div>
     <div id="report">
     <p id="demoTag" class="card note" hidden>This is demo data, not a real candidate.</p>
     <div class="card score">
@@ -82,15 +91,6 @@
     <div class="card" data-tab="questions"><h2>All questions with answers</h2><small>Use the filter buttons above to see only wrong or skipped questions.</small><div id="answers"></div></div>
     <details data-tab="questions" class="card" id="infoBox"><summary>Candidate details</summary><table id="info"></table></details>
     <small>This is an estimated raw score. Official marks may differ after the final answer key and normalisation. Always confirm the marking scheme in your exam notification.</small>
-    </div>
-    <div class="card savebox">
-      <h2>Your scorecard</h2>
-      <small>Your name and exam name are printed on the card. We fill them from your sheet when possible, and you can correct them. Roll number is never printed.</small>
-      <label>Your name<input id="cardName" maxlength="40" placeholder="Type your name" autocomplete="name"></label>
-      <label>Exam name<input id="cardExam" maxlength="60" placeholder="Type your exam name"></label>
-      <canvas id="shot" role="img" aria-label="Preview of your scorecard"></canvas>
-      <button type="button" id="saveImage">🏅 Save scorecard (PNG)</button>
-      <p id="imageMsg" role="status"></p>
     </div>
     <div class="card savebox">
       <h2>Save your complete analysis</h2>
