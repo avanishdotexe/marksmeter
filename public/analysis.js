@@ -98,12 +98,25 @@ function questionCard(q) {
 }
 function renderAnalysis(qs, stats, t, scheme) {
   const merit = qs.filter(q => !q.qualifying);
-  $('sections').replaceChildren(...stats.map(x => {
-    const box = el('div', 'sec'), head = el('div', 'sec-head'), bar = el('div', 'bar');
-    head.append(el('b', '', x.name), el('b', '', `${fmt(x.score)} / ${fmt(x.max)}`));
-    ['right', 'wrong', 'check', 'skip'].forEach(k => { const i = el('i', k); i.style.width = 100 * x[k] / x.total + '%'; bar.append(i); });
-    box.append(head, bar, el('small', '', `${x.right} correct · ${x.wrong} wrong · ${x.skip} skipped${x.check ? ' · ' + x.check + ' to check' : ''} · ${fmt(x.accuracy)}% accuracy${x.qualifying ? ' · Qualifying only (not in total)' : ''}`));
+  // one card per section: a ring for the marks share, then the counts
+  $('sections').replaceChildren(...stats.map((x, i) => {
+    const box = el('div', 'sec ' + (i < 8 ? 'c' + (i + 1) : 'c1')), ring = el('div', 'sring'), bar = el('div', 'bar'), chips = el('div', 'chips');
+    ring.style.setProperty('--val', Math.max(0, Math.min(100, x.percent)));
+    ring.append(el('b', '', fmt(x.percent) + '%'), el('span', '', 'marks'));
+    ['right', 'wrong', 'check', 'skip'].forEach(k => { const part = el('i', k); part.style.width = 100 * x[k] / x.total + '%'; bar.append(part); });
+    [['right', `✓ ${x.right} correct`], ['wrong', `✕ ${x.wrong} wrong`], ['skip', `– ${x.skip} skipped`]].forEach(([k, label]) => chips.append(el('span', k, label)));
+    if (x.check) chips.append(el('span', 'check', `${x.check} to check`));
+    box.append(el('h3', '', x.name), ring, el('p', 'smarks', `${fmt(x.score)} / ${fmt(x.max)}`), bar, chips,
+      el('small', '', `${fmt(x.accuracy)}% accuracy${x.qualifying ? ' · Qualifying only (not in total)' : ''}`));
     return box;
+  }));
+  $('qmap').replaceChildren(...qs.map((q, i) => {
+    const mark = { right: '✓', wrong: '✕', skip: '–', check: '?' }[q.result];
+    const b = el('button', q.result); b.type = 'button';
+    b.append(el('b', '', q.no), el('span', '', mark));
+    b.setAttribute('aria-label', `Question ${q.no}: ${{ right: 'correct', wrong: 'wrong', skip: 'skipped', check: 'to check' }[q.result]}`);
+    b.onclick = () => openQuestion(i);
+    return b;
   }));
 
   // donut: share of questions by result
@@ -136,7 +149,10 @@ function renderAnalysis(qs, stats, t, scheme) {
   $('breakdown').replaceChildren(bar, legend, ...lines);
 
   $('insights').replaceChildren(...advice(stats, t).map(x => el('li', '', x)));
-  table('whatif', null, whatIf(merit).map(([k, v]) => [k, fmt(v)]));
+  const scenarios = whatIf(merit);
+  table('whatif', null, scenarios.map(([k, v]) => [k, fmt(v)]));
+  // a bar behind each row, measured against the total marks
+  [...$('whatif').children].forEach((row, i) => row.style.setProperty('--w', Math.max(0, Math.min(100, 100 * scenarios[i][1] / (t.max || 1))) + '%'));
   table('compare', ['Section', 'Questions', 'Tried', 'Correct', 'Wrong', 'Skipped', 'Attempt %', 'Accuracy %', 'Gained', 'Negative', 'Score', 'Out of'],
     [...stats.map(x => [x.name + (x.qualifying ? ' (qualifying)' : ''), x.total, x.attempted, x.right, x.wrong, x.skip, fmt(x.attemptRate), fmt(x.accuracy), fmt(x.gained), fmt(x.lost), fmt(x.score), fmt(x.max)]),
       ['Total (scoring sections)', t.total, t.total - t.skip, t.right, t.wrong, t.skip, fmt(100 * (t.total - t.skip) / (t.total || 1)), fmt(t.accuracy), fmt(t.gained), fmt(t.lost), fmt(t.score), fmt(t.max)]]);

@@ -179,7 +179,7 @@ $('file').onchange = showFile;
 ['exam', 'plus', 'minus', 'key'].forEach(id => $(id).onchange = () => { if (data) render(); else describe(); });
 
 async function analyze(getBody, demo) {
-  $('go').disabled = $('demo').disabled = true; $('go').textContent = 'Calculating…';
+  $('go').disabled = $('demo').disabled = true; $('go').textContent = 'Calculating… please wait';
   say(''); $('result').hidden = true; data = null;
   try {
     await serverReady();
@@ -201,7 +201,7 @@ $('demo').onclick = () => {
   $('key').value = ''; openGroup = 'auto'; pick('auto');
   analyze(async () => ({ html: await (await fetch('/demo.html')).text() }), true);
 };
-$('save').onclick = async () => {
+async function saveHtml() {
   $('filters').firstChild.click();
   const copy = $('report').cloneNode(true);
   copy.querySelectorAll('[data-nosave]').forEach(n => n.remove());
@@ -214,7 +214,40 @@ $('save').onclick = async () => {
   const name = `scoremeter-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}${isDemo ? '-demo' : ''}.html`;
   try { await saveFile(name, page); say2('Report saved. Open the file in any browser.'); }
   catch (e) { say2(e?.code === 'declined' ? 'Saving was cancelled.' : 'Could not save the report here. Please try again in a browser.'); }
-};
+}
+// PDF report: the browser's own "Save as PDF" keeps text sharp and includes the question images
+async function savePdf() {
+  if (typeof window.print !== 'function') return say2('This browser cannot create a PDF. Open the website in Chrome.');
+  $('save').disabled = true; say2('Preparing your report…');
+  $('filters').firstChild.click();
+  const images = [...$('result').querySelectorAll('img')];
+  images.forEach(i => { i.loading = 'eager'; });
+  const loaded = Promise.all(images.map(i => i.complete || new Promise(done => { i.addEventListener('load', done, { once: true }); i.addEventListener('error', done, { once: true }); })));
+  await Promise.race([loaded, new Promise(done => setTimeout(done, 20000))]);
+  const old = document.title;
+  document.title = `ScoreMeter report - ${$('examName').textContent}${isDemo ? ' (demo)' : ''}`;
+  addEventListener('afterprint', () => { document.title = old; }, { once: true });
+  $('save').disabled = false; say2('');
+  window.print();
+}
+addEventListener('beforeprint', () => {
+  document.body.classList.toggle('noinfo', !$('withInfo').checked);
+  $('infoBox').open = true;
+});
+// the claude.ai preview cannot print, so it saves the report as a web page there
+if (window.claude?.use) {
+  $('saveTitle').textContent = 'Save your complete analysis';
+  $('save').textContent = '💾 Save full report';
+  $('saveHint').hidden = true;
+}
+$('save').onclick = window.claude?.use ? saveHtml : savePdf;
+function openQuestion(i) {
+  $('filters').firstChild.click();
+  showView('questions');
+  const q = $('answers').children[i];
+  q.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  q.classList.add('flash'); setTimeout(() => q.classList.remove('flash'), 1800);
+}
 const say2 = text => { $('saveMsg').textContent = text; };
 let downloads = null;
 if (window.claude?.use) {
