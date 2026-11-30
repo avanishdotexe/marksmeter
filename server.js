@@ -54,14 +54,14 @@ const SITES = (process.env.SITE_ORIGIN || '').split(',').map(s => s.trim().repla
 const hits = new Map(); // simple rate limit: 20 request / minute / IP
 setInterval(() => hits.clear(), 60000).unref();
 const send = (res, code, type, body) => {
-  res.writeHead(code, { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-cache' }); res.end(body);
+  res.writeHead(code, { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'X-App': 'marksmeter', 'Cache-Control': 'no-cache' }); res.end(body);
 };
 const FILES = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'],
   '/exams.js': ['exams.js', 'text/javascript'], '/score.js': ['score.js', 'text/javascript'],
   '/style.css': ['style.css', 'text/css'],
   '/analysis.js': ['analysis.js', 'text/javascript'],
   '/card.js': ['card.js', 'text/javascript'],
-  '/config.js': ['config.js', 'text/javascript'], '/wake.js': ['wake.js', 'text/javascript'], '/demo.html': ['demo.html', 'text/html'] };
+  '/config.js': ['config.js', 'text/javascript'], '/wake.js': ['wake.js', 'text/javascript'], '/sw.js': ['sw.js', 'text/javascript'], '/demo.html': ['demo.html', 'text/html'] };
 
 http.createServer(async (req, res) => {
   const route = req.url.split('?')[0];

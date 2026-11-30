@@ -209,9 +209,9 @@ $('save').onclick = async () => {
   copy.querySelectorAll('details').forEach(d => { d.open = true; });
   const css = [...document.styleSheets].map(sh => { try { return [...sh.cssRules].map(r => r.cssText).join('\n'); } catch { return ''; } }).join('\n');
   const title = $('examName').textContent;
-  const head = document.createElement('title'); head.textContent = title + ' - MarksMeter report';
-  const page = `<!doctype html><html lang="en" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${head.outerHTML}<style>${css}</style></head><body><header><h1>📊 MarksMeter report</h1><p>Saved on ${new Date().toLocaleDateString('en-IN', { dateStyle: 'medium' })}</p></header><main class="saved"><div id="report">${copy.innerHTML}</div><footer>Created by <b>Avanish Maurya</b></footer></main></body></html>`;
-  const name = `marksmeter-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}${isDemo ? '-demo' : ''}.html`;
+  const head = document.createElement('title'); head.textContent = title + ' - ScoreMeter report';
+  const page = `<!doctype html><html lang="en" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${head.outerHTML}<style>${css}</style></head><body><header><h1>📊 ScoreMeter report</h1><p>Saved on ${new Date().toLocaleDateString('en-IN', { dateStyle: 'medium' })}</p></header><main class="saved"><div id="report">${copy.innerHTML}</div><footer>Created by <b>Avanish Maurya</b></footer></main></body></html>`;
+  const name = `scoremeter-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}${isDemo ? '-demo' : ''}.html`;
   try { await saveFile(name, page); say2('Report saved. Open the file in any browser.'); }
   catch (e) { say2(e?.code === 'declined' ? 'Saving was cancelled.' : 'Could not save the report here. Please try again in a browser.'); }
 };
@@ -239,7 +239,7 @@ $('saveImage').onclick = () => {
   if (empty) { $(empty).focus(); return note(empty === 'cardName' ? 'Please type your name first.' : 'Please type your exam name first.'); }
   $('shot').toBlob(async blob => {
     if (!blob) return note('Could not create the image.');
-    try { await saveFile(`marksmeter-scorecard${isDemo ? '-demo' : ''}.png`, blob); note('Scorecard saved.'); }
+    try { await saveFile(`scoremeter-scorecard${isDemo ? '-demo' : ''}.png`, blob); note('Scorecard saved.'); }
     catch (e) { note(e?.code === 'declined' ? 'Saving was cancelled.' : 'Could not save here. Try again in a browser.'); }
   }, 'image/png');
 };

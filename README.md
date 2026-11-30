@@ -1,4 +1,4 @@
-# MarksMeter
+# ScoreMeter
 Created by Avanish Maurya.
 
 Score calculator for TCS iON / Digialm response sheets, with exam-wise marking for SSC, Railway and DSSSB TGT.
@@ -23,7 +23,7 @@ depend on the section names printed in the response sheet.
 4. Note the address of this Web Service, for example `https://marksmeter-abcd.onrender.com`.
 
 ## Skip Render's "Application loading" screen
-A free Web Service sleeps when nobody visits. A free Static Site serves the pages, so visitors see MarksMeter
+A free Web Service sleeps when nobody visits. A free Static Site serves the pages, so visitors see ScoreMeter
 while the server wakes up.
 1. In `public/config.js` set `window.API_BASE` to your Web Service address and commit.
 2. On render.com choose New > Static Site, same repository. Build command `echo ok`, publish directory `public`.

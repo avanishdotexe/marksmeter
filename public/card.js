@@ -1,4 +1,4 @@
-/* Colourful scorecard drawn on a canvas. It is MarksMeter's own estimate, never an official result.
+/* Colourful scorecard drawn on a canvas. It is ScoreMeter's own estimate, never an official result.
    Prints the candidate and exam names from the input boxes; no roll number or other details. */
 function drawCard(canvas, r) {
   const W = 1240, rowH = 92, top = 1010, H = Math.max(1754, top + (r.sections.length + 1) * rowH + 370);
@@ -30,7 +30,7 @@ function drawCard(canvas, r) {
   c.fillStyle = gradient(0, 0, W, 640, ['#1e1b6e', '#5b21b6', '#be185d']); c.fillRect(0, 0, W, 640);
   glow(1130, 40, 380, '#f472b666'); glow(60, 620, 420, '#22d3ee55');
   c.restore();
-  text('MarksMeter', 70, 92, 46, '#ffffff', 'left');
+  text('ScoreMeter', 70, 92, 46, '#ffffff', 'left');
   text('SCORECARD', 70, 136, 26, '#ffd23f', 'left');
   box(W - 400, 56, 330, 66, 33, '#ffffff24', '#ffffff55');
   text('UNOFFICIAL ESTIMATE', W - 235, 99, 25, '#ffffff', 'center', 300);

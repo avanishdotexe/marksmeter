@@ -65,6 +65,8 @@
     return pending;
   };
   const check = () => { serverReady().catch(() => {}); };
+  // when this server also serves the page, keep a copy so it opens even while the server sleeps
+  if ('serviceWorker' in navigator && (!API || API === location.origin)) navigator.serviceWorker.register('/sw.js').catch(() => {});
   part('wakeRetry').onclick = check;
   document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
   check();
