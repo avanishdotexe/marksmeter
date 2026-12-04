@@ -37,8 +37,34 @@ const EXAMS = [
   { id: 'dphc', group: 'Police and Intelligence', name: 'Delhi Police Head Constable', plus: 1, minus: .5, questions: 100,
     note: 'Negative marking can differ by post. Please verify.' },
   { id: 'ibacio', group: 'Police and Intelligence', name: 'IB ACIO Tier 1', plus: 1, minus: .25, questions: 100 },
+  { id: 'dpdriver', group: 'Police and Intelligence', name: 'Delhi Police Constable (Driver)', plus: 1, minus: .25, questions: 100 },
+  { id: 'dpmts', group: 'Police and Intelligence', name: 'Delhi Police MTS', plus: 1, minus: 0, questions: 100, note: 'Please verify with the SSC notice.' },
+  { id: 'ibsa', group: 'Police and Intelligence', name: 'IB Security Assistant Tier 1', plus: 1, minus: .25, questions: 100 },
+  { id: 'ibmts', group: 'Police and Intelligence', name: 'IB MTS Tier 1', plus: 1, minus: .25, questions: 100 },
+  { id: 'upco', group: 'Police and Intelligence', name: 'UP Police Computer Operator', plus: 1.25, minus: 0, questions: 160,
+    note: 'Based on coaching-site summaries. Please verify with the UPPRPB notice.' },
+  { id: 'dsssbprt', group: 'Teaching', name: 'DSSSB PRT', plus: 1, minus: .25, questions: 200 },
   { id: 'dsssb', group: 'Teaching', name: 'DSSSB TGT (One Tier)', plus: 1, minus: .25, questions: 200 },
-  { id: 'ugcnet', group: 'UGC NET', name: 'UGC NET (Paper 1 + 2)', plus: 2, minus: 0, questions: 150, needsKey: true },
+  { id: 'dsssbpgt', group: 'Teaching', name: 'DSSSB PGT', plus: 1, minus: .25, questions: 300 },
+  ...[[1, 'Class 9-10'], [2, 'Class 11-12']].map(([n, level]) => ({ id: 'stet' + n, group: 'Teaching', name: `Bihar STET Paper ${n} (${level})`, plus: 1, minus: 0, questions: 150 })),
+  { id: 'tre4', group: 'Teaching', name: 'BPSC TRE 4', plus: 1, minus: THIRD, questions: 150, rules: [{ match: /language|भाषा/i, qualifying: true }],
+    note: 'Language is qualifying only. This is an OMR exam, so there may be no online response sheet. Leaving all bubbles blank (without marking E) may also be penalised; this is not counted here. Please verify with the BPSC notice.' },
+  ...[['bhelet', 'BHEL Engineer Trainee', 240, .25], ['sailmt', 'SAIL Management Trainee', 200, 0], ['iocl', 'IOCL Non-Executive', 100, 0],
+    ['pgcildt', 'POWERGRID Diploma Trainee', 170, .25], ['aaiatc', 'AAI Junior Executive (ATC)', 120, 0],
+    ['cilmt', 'Coal India Management Trainee', 200, 0], ['ntpcae', 'NTPC Assistant Executive', 100, 0], ['belpe', 'BEL Probationary Engineer', 125, .25],
+    ['hpclje', 'HPCL Junior Executive', 170, .25], ['ongccbt', 'ONGC Engineer / Geologist CBT', 85, 0], ['nalco', 'NALCO Non-Executive', 100, 0],
+    ['fciag3', 'FCI Assistant Grade 3 Phase 1', 100, .25]].map(([id, name, questions, minus]) => ({
+    id, group: 'PSU', name, plus: 1, minus, questions, note: (id === 'fciag3' ? 'Sources differ on negative marking (1/4 or 1/3). ' : '') + 'The pattern can change between recruitments. Please verify with the official notice.' })),
+  { id: 'ugcnet', group: 'NET (UGC / CSIR)', name: 'UGC NET (Paper 1 + 2)', plus: 2, minus: 0, questions: 150, needsKey: true },
+  // CSIR NET: [id, name, questions on the paper, Part A/B/C as [marks, negative, questions to attempt]]
+  ...[['life', 'Life Sciences', 145, [2, .5, 15], [2, .5, 35], [4, 1, 25]],
+    ['chem', 'Chemical Sciences', 120, [2, .5, 15], [2, .5, 35], [4, 1, 25]],
+    ['phy', 'Physical Sciences', 75, [2, .5, 15], [3.5, .875, 20], [5, 1.25, 20]],
+    ['math', 'Mathematical Sciences', 120, [2, .5, 15], [3, .75, 25], [4.75, 0, 20]],
+    ['earth', 'Earth Sciences', 150, [2, .5, 15], [2, .5, 35], [4, 1.32, 25]]].map(([id, name, questions, ...parts]) => ({
+    id: 'csir' + id, group: 'NET (UGC / CSIR)', name: `CSIR NET ${name}`, plus: 2, minus: .5, questions, needsKey: true,
+    rules: parts.map(([plus, minus, limit], i) => ({ match: new RegExp(`part[\\s_-]*['"(]?${'abc'[i]}\\b`, 'i'), plus, minus, limit })),
+    note: `Parts A, B and C have different marks, and only ${parts.map(p => p[2]).join(', ')} questions count in them. Please verify with the NTA bulletin.` })),
   { id: 'gate', group: 'GATE', name: 'GATE (single paper, 100 marks)', plus: 1, minus: THIRD, questions: 65, gate: true, needsKey: true },
   { id: 'cuetug', group: 'Entrance', name: 'CUET UG (one paper)', plus: 5, minus: 1, questions: 50, needsKey: true },
   { id: 'cuetpg', group: 'Entrance', name: 'CUET PG (one paper)', plus: 4, minus: 1, questions: 75, needsKey: true },
@@ -49,43 +75,4 @@ const EXAMS = [
     id: 't' + i, group: 'Other', name: `Any exam: +${p} / ${m === 0 ? 'no negative' : '−' + (m === THIRD ? '1/3' : m)}`, plus: p, minus: m }))
 ];
 
-/* Auto-detect from the candidate-details table. Returns null when unsure, so the user chooses. */
-function detectExam(text) {
-  const t = text.toLowerCase();
-  const has = r => r.test(t);
-  const one = has(/\b(tier|cbt|paper|stage)[\s\-:]*(i|1)\b|\b1st stage/);
-  const two = has(/\b(tier|cbt|paper|stage)[\s\-:]*(ii|2)\b|\b2nd stage/);
-  const stage = (a, b) => (one === two ? null : one ? a : b);
-  if (has(/junior hindi translator|\bjht\b/)) return 'jht';
-  if (has(/ugc[\s\-]*net\b/)) return 'ugcnet';
-  if (has(/\bgate[\s\-]*20\d\d|graduate aptitude test/)) return 'gate';
-  if (has(/cuet[\s\-(]*pg\b/)) return 'cuetpg';
-  if (has(/cuet[\s\-(]*ug\b/)) return 'cuetug';
-  if (has(/jee[\s\-(]*main/)) return 'jee';
-  if (has(/common admission test|\bcat[\s\-]*20\d\d/)) return 'cat';
-  if (has(/paramedical/) && has(/\brrb\b|railway/)) return 'rrbpara';
-  if (has(/combined graduate level|\bcgl/)) return stage('cgl1', 'cgl2');
-  if (has(/higher secondary|\bchsl/)) return stage('chsl1', 'chsl2');
-  if (has(/multi[\s-]*tasking|\bmts\b/)) return 'mts';
-  if (has(/selection post/)) return 'selpost';
-  if (has(/scientific assistant/) && has(/\bimd\b|meteorolog/)) return stage('imd1', 'imd2');
-  if (has(/\bacio\b|assistant central intelligence/)) return two ? null : 'ibacio';
-  if (has(/delhi police/) && has(/head constable/)) return 'dphc';
-  if (has(/constable/) && has(/delhi police/) && !has(/\bgd\b|sub[\s-]*inspector|driver/)) return 'dpc';
-  if (has(/technician/) && has(/\brrb\b|railway/)) return 'rrbtech';
-  if (has(/stenographer/)) return 'steno';
-  if (has(/\brpf\b|railway protection/)) return has(/constable/) ? 'rpf' : has(/sub[\s-]*inspector|\bsi\b/) ? 'rpfsi' : null;
-  if (has(/\bntpc\b|non[\s-]*technical popular/)) return stage('ntpc1', 'ntpc2');
-  if (has(/assistant loco|\balp\b/)) return stage('alp1', 'alp2');
-  if (has(/group[\s-]*d\b.*(rrb|rrc|railway)|(rrb|rrc|railway).*group[\s-]*d\b|rrc.*level[\s-]*1\b/)) return 'groupd';
-  if (has(/junior engineer|\bje\b/)) {
-    if (has(/\bssc\b|staff selection/)) return stage('sscje1', 'sscje2');
-    if (has(/\brrb\b|railway/)) return stage('rrbje1', 'rrbje2');
-    return null;
-  }
-  if (has(/constable.*\(?\bgd\b|\bgd constable|general duty/)) return 'gd';
-  if (has(/\bcpo\b|sub[\s-]*inspector.*(delhi police|capf)/)) return stage('cpo1', 'cpo2');
-  if (has(/\btgt\b|trained graduate teacher/) && has(/dsssb|delhi/)) return 'dsssb';
-  return null;
-}
-if (typeof module !== 'undefined') module.exports = { EXAMS, detectExam };
+if (typeof module !== 'undefined') module.exports = { EXAMS };

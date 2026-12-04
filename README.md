@@ -1,5 +1,5 @@
 # ScoreMeter
-Created by Avanish Maurya.
+Developed by Avanish Maurya.
 
 Score calculator for TCS iON / Digialm response sheets, with exam-wise marking for SSC, Railway and DSSSB TGT.
 
@@ -32,9 +32,13 @@ while the server wakes up.
 
 ## Limits
 - Only the Digialm format is parsed. Other sites need a new parser in `parser.js` and an ALLOWED_HOSTS entry.
-- UGC NET, GATE, CUET and JEE need the official answer key pasted in. These were tested only with made-up data.
+- UGC NET, GATE, CUET and JEE need the official answer key uploaded (PDF, CSV or text; scanned PDFs and photos cannot be read). The PDF reader (pdf.js) loads from cdnjs. Key reading was tested only with made-up files.
 - GATE marks assume the standard 65-question order.
 - No normalisation, rank or percentile.
 - "Save full report" downloads a self-contained HTML file with the whole analysis.
 - The server does not store candidate data.
 - Regenerate the demo sheet with `node test/sample.js`.
+
+## Cutoffs and sharing
+
+Previous cutoffs and minimum qualifying marks are in `public/cutoffs.js`. Update that file after each new result, keep the source link and change `CUTOFFS_CHECKED`. The share button uses the phone share menu (needs HTTPS) and saves the image where that is not supported.

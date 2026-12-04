@@ -46,9 +46,14 @@
       <label>Deduction per wrong answer<input id="minus" inputmode="decimal" value="0.25"></label>
     </div>
     <div id="keyBox" hidden>
-      <label for="key">Paste the official answer key to get your marks.</label>
-      <textarea id="key" rows="6" placeholder="Paste the answer key here" aria-label="Answer key"></textarea>
-      <p class="hint">One question per line: question ID or number, then the answer.<br>NET: <b>7687818446 76878132905</b><br>GATE: <b>1 A</b> · <b>12 A,C</b> · <b>40 12 to 14</b> · <b>7 MTA</b></p>
+      <b class="keytitle">Upload the official answer key</b>
+      <label id="keyDrop">
+        <input id="keyFile" type="file" accept=".pdf,.csv,.txt,.html,.htm">
+        <span id="keyName">📎 Tap to choose, or drop the answer key file here</span>
+        <small>PDF, CSV or text file</small>
+      </label>
+      <p id="keyMsg" class="hint" role="status"></p>
+      <button type="button" id="keyClear" class="link" hidden>Remove this answer key</button>
     </div>
     </div>
     <div class="run">
@@ -66,7 +71,10 @@
       <label>Your name<input id="cardName" maxlength="40" placeholder="Type your name" autocomplete="name"></label>
       <label>Exam name<input id="cardExam" maxlength="60" placeholder="Type your exam name"></label>
       <canvas id="shot" role="img" aria-label="Preview of your scorecard"></canvas>
-      <button type="button" id="saveImage">🏅 Save scorecard (PNG)</button>
+      <div class="cardActions">
+        <button type="button" id="saveImage">🏅 Save scorecard (PNG)</button>
+        <button type="button" id="shareImage">📤 Share scorecard</button>
+      </div>
       <p id="imageMsg" role="status"></p>
     </div>
     <div id="report">
@@ -86,6 +94,16 @@
       <button type="button" data-view="questions">📝 Questions</button>
     </nav>
     <p id="warn" class="card note" hidden></p>
+    <div data-tab="overview" class="card" id="cutCard"><h2>Cutoff comparison</h2>
+      <div id="cutControls" data-nosave>
+        <label id="cutListBox"><span id="cutListLabel">List</span><select id="cutList"></select></label>
+        <label id="cutCatBox">Category<select id="cutCat"></select></label>
+        <label>Your own cutoff (optional)<input id="cutOwn" type="number" step="any" min="0" inputmode="decimal" placeholder="Type marks"></label>
+      </div>
+      <div id="cutResult" aria-live="polite"></div>
+      <p id="cutNote" class="hint"></p>
+      <p id="cutSource" class="hint"></p>
+    </div>
     <div data-tab="overview" class="card"><h2>Question map</h2><small>Every question at a glance. Tap a number to see it.</small><div id="qmap" data-nosave></div></div>
     <div data-tab="overview" class="card"><h2>Answer split</h2><div id="donutBox"><div id="donut" role="img"><span id="donutText"></span></div><div id="donutLegend" class="legend"></div></div></div>
     <div data-tab="sections" class="card"><h2>Section scoreboard</h2><small>Share of marks scored in each section.</small><div id="chart"></div></div>
@@ -115,10 +133,12 @@
       <button type="button" id="again" class="soft">↺ Check another</button>
     </div>
   </section>
-  <footer>Created by <b>Avanish Maurya</b></footer>
+  <footer><small>© 2026 ScoreMeter · Developed by <b>Avanish Maurya</b></small></footer>
 </main>
 <script src="exams.js"></script>
 <script src="score.js"></script>
+<script src="cutoffs.js"></script>
+<script src="keyfile.js"></script>
 <script src="analysis.js"></script>
 <script src="card.js"></script>
 <script src="config.js"></script>

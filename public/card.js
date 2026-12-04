@@ -95,5 +95,5 @@ function drawCard(canvas, r) {
   text(`Marking: ${r.marking}`, W / 2, foot + 120, 24, '#475569', 'center', 1100, 500);
   text(`Generated on ${r.date}. Not issued by any exam body. Official marks may differ.`, W / 2, foot + 156, 23, '#475569', 'center', 1100, 500);
   c.fillStyle = gradient(0, 0, W, 0, ['#5b3df5', '#c026d3', '#db2777']); c.fillRect(0, H - 58, W, 58);
-  text(`${r.demo ? 'DEMO DATA  ·  ' : ''}Created by Avanish Maurya`, W / 2, H - 20, 27, '#ffffff');
+  text(`${r.demo ? 'DEMO DATA  ·  ' : ''}Developed by Avanish Maurya`, W / 2, H - 20, 27, '#ffffff');
 }

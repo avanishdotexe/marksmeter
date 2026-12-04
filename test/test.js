@@ -1,6 +1,6 @@
 const assert = require('assert');
 const { parseDigialm } = require('../parser');
-const { EXAMS, detectExam } = require('../public/exams');
+const { EXAMS } = require('../public/exams');
 const { evaluate, tally } = require('../public/score');
 const { info, questions } = parseDigialm(require('./sample'));
 const exam = id => EXAMS.find(e => e.id === id);
@@ -27,15 +27,6 @@ assert.strictEqual(cgl[1].qualifying, true);
 const review = [{ ...q('A', '1'), status: 'Marked For Review' }];
 assert.strictEqual(evaluate(review, exam('cgl1'), false)[0].result, 'skip');
 assert.strictEqual(evaluate(review, exam('cgl1'), true)[0].result, 'right');
-// auto-detect
-const cases = {
-  'Combined Graduate Level Examination 2026 Tier I': 'cgl1', 'Combined Graduate Level Examination 2026 Tier-II': 'cgl2',
-  'CHSL Tier 1': 'chsl1', 'Multi Tasking (Non-Technical) Staff': 'mts', 'RRB NTPC CBT-1': 'ntpc1', 'NTPC 2nd Stage CBT': 'ntpc2',
-  'RRC Level 1': 'groupd', 'RRB Junior Engineer CBT 2': 'rrbje2', 'SSC Junior Engineer Paper I': 'sscje1', 'Constable (GD) in CAPFs': 'gd',
-  'RPF Constable': 'rpf', 'Selection Post Phase XIV': 'selpost', 'DSSSB TGT Computer Science': 'dsssb',
-  'Combined Graduate Level Examination': null, 'Junior Engineer': null, 'Some Other Exam': null
-};
-for (const [text, id] of Object.entries(cases)) assert.strictEqual(detectExam(text), id, text);
 // detailed analysis
 global.tally = tally;
 const A = require('../public/analysis');
@@ -46,10 +37,6 @@ assert.deepStrictEqual(A.whatIf(qs).map(r => r[1]), [120, 130, 125, 170]);
 assert.strictEqual(A.sectionStats(qs).reduce((s, x) => s + x.score, 0), 120);
 assert.strictEqual(A.blocks(qs).reduce((s, x) => s + x.score, 0), 120);
 assert.strictEqual(A.optionPattern(qs).reduce((s, o) => s + o.picked, 0), 85);
-const more = { 'SSC Scientific Assistant IMD Paper II': 'imd2', 'IB ACIO Tier I': 'ibacio', 'Delhi Police Head Constable': 'dphc',
-  'Constable (Executive) in Delhi Police': 'dpc', 'RRB Technician Grade III': 'rrbtech', 'RPF Sub Inspector': 'rpfsi',
-  'Sub-Inspector in Delhi Police and CAPFs Paper I': 'cpo1' };
-for (const [text, id] of Object.entries(more)) assert.strictEqual(detectExam(text), id, text);
 // answer key (NTA style sheet without marked answers)
 const { applyKey } = require('../public/score');
 const row = (k, v) => `<tr><td>${k} :</td><td class="bold">${v}</td></tr>`;
@@ -70,7 +57,6 @@ near(tally(marks).max, 100); near(marks[0].minus, 1 / 3); near(marks[64].minus, 
 const gk = applyKey([g('General Aptitude', { no: 1, chosen: 'B' }), g('X', { no: 2, type: 'MSQ', chosen: 'C,A' }), g('X', { no: 3, type: 'NAT', numeric: true, chosen: '13.5' }), g('X', { no: 4, chosen: null }), g('X', { no: 5, type: 'NAT', numeric: true, chosen: '20' })], '1 A\n2 A,C\n3 12 to 14\n4 MTA\n5 12:14');
 assert.deepStrictEqual(evaluate(gk.questions, exam('gate')).map(x => x.result), ['wrong', 'right', 'right', 'right', 'wrong']);
 near(evaluate([g('X', { numeric: true, chosen: '4', correct: ['5'] })], exam('cat'))[0].marks, 0);
-for (const [text, id] of Object.entries({ 'UGC NET June 2026': 'ugcnet', 'GATE 2027 CS': 'gate', 'CUET (PG) 2026': 'cuetpg', 'Junior Hindi Translator': 'jht', 'Delhi Gate Centre': null })) assert.strictEqual(detectExam(text), id, text);
 assert.strictEqual(new Set(EXAMS.map(e => e.id)).size, EXAMS.length);
 // question text, options and images
 assert.strictEqual(questions[0].body.text, 'Demo question 1: which option is correct?');
@@ -80,4 +66,59 @@ const p = parseDigialm(pic).questions[0];
 assert.deepStrictEqual(p.body.images, ['https://cdn3.digialm.com/per/q.jpg']);
 assert.deepStrictEqual(p.options[0].images, ['https://cdn3.digialm.com/per/a/o.png']);
 assert.deepStrictEqual([p.options[1].images.length, p.options[1].missing], [0, 1]);
+// answer key files
+const { parseKey, pdfRows } = require('../public/keyfile');
+// NTA style: serial number, question ID, option ID; two columns per row, a dropped question
+const ntaKey = parseKey(['National Testing Agency Final Answer Key 2026', 'Sr Question ID Correct Option ID Sr Question ID Correct Option ID', '1 501 5012 3 503 5031', '2 502 5021,5024 4 504 Drop'], sheet);
+assert.deepStrictEqual([ntaKey.count, ntaKey.byNumber, ntaKey.text], [4, false, '501 5012\n503 5031\n502 5021,5024\n504 Drop']);
+assert.deepStrictEqual(evaluate(applyKey(sheet, ntaKey.text).questions, exam('ugcnet')).map(x => x.result), ['right', 'right', 'skip', 'check']);
+assert.strictEqual(parseKey(['501,5012', '"502","5024"'], sheet).count, 2);
+assert.strictEqual(parseKey(['999 9991'], sheet).count, 0);
+// GATE style table and plain lists, matched by question number
+const five = [1, 2, 3, 4, 5].map(no => ({ no, id: String(70000 + no), numeric: no === 3 || no === 5, optionIds: {} }));
+const gateKey = parseKey(['Q. No. Session Question Type Section Key/Range Mark', '1 5 MCQ GA B 1', '2 5 MSQ CS-1 A;C 2', '3 5 NAT CS 12 to 14 1', '4 MCQ CS MTA 2', '5,5,NAT,CS,-2.5 to -2.4,1', 'Page 1 of 3'], five);
+assert.deepStrictEqual([gateKey.byNumber, gateKey.text], [true, '1 B\n2 A;C\n3 12 to 14\n4 MTA\n5 -2.5 to -2.4']);
+assert.strictEqual(parseKey(['1 A', 'Q.2 = B,C', '3, 5', '4) D', '1 C'], five).text, '1 A\n2 B,C\n3 5\n4 D');
+assert.strictEqual(parseKey(['1 A', '1 C'], five).clash, 1);
+const at = (str, x, y) => ({ str, transform: [1, 0, 0, 1, x, y] });
+assert.deepStrictEqual(pdfRows([at('B', 90, 700), at('1', 10, 701), at('2', 10, 680), at('C', 90, 680)]), ['1 B', '2 C']);
+// Bihar teaching exams
+near(tally(evaluate(questions, exam('stet1'))).score, 65);
+near(tally(evaluate(questions, exam('tre4'))).score, 65 - 20 / 3);
+assert.strictEqual(evaluate([{ ...questions[0], section: 'Language' }], exam('tre4'))[0].qualifying, true);
+near(tally(evaluate(questions, exam('upco'))).max, questions.length * 1.25);
+// PSU group and part-wise limits
+assert.strictEqual(EXAMS.filter(e => e.group === 'PSU').length, 12);
+assert.strictEqual(new Set(EXAMS.map(e => e.id)).size, EXAMS.length);
+EXAMS.filter(e => e.id.startsWith('csir')).forEach(e => {
+  const paper = ['A', 'B', 'C'].flatMap(p => Array.from({ length: 60 }, (_, i) => ({ section: `Part ${p}`, status: 'Not Answered', chosen: null, correct: [], type: 'MCQ' })));
+  near(tally(evaluate(paper, e)).max, 200, e.id);
+});
+// cutoffs
+{
+  const { CUTOFFS, compareCutoff } = require('../public/cutoffs.js');
+  const { EXAMS } = require('../public/exams.js');
+  const real = EXAMS.filter(e => e.group !== 'Other');
+  assert.deepStrictEqual(real.filter(e => !CUTOFFS[e.id]).map(e => e.id), [], 'every exam has a cutoff entry');
+  assert.deepStrictEqual(Object.keys(CUTOFFS).filter(id => !real.some(e => e.id === id)), [], 'no unknown ids');
+  for (const [id, c] of Object.entries(CUTOFFS)) {
+    if (c.none) continue;
+    assert.ok(c.source.url.startsWith('https://') && c.source.label, id + ' has a source');
+    for (const table of c.lists ? Object.values(c.lists) : [c.pct]) {
+      assert.ok(Object.keys(table).length, id);
+      for (const v of Object.values(table)) assert.ok(v > 0 && v <= (c.lists ? c.outOf : 100), `${id} ${v}`);
+    }
+  }
+  assert.strictEqual(Object.keys(CUTOFFS.gate.lists).length, 36);
+  assert.strictEqual(CUTOFFS.gate.lists.CS.General, 30);
+  assert.strictEqual(CUTOFFS.csirlife.lists.JRF.UR, 133);
+  const merit = compareCutoff(140, 200, 'cgl1', 'Other posts', 'UR', '');
+  assert.ok(merit.kind === 'merit' && Math.abs(merit.diff - 3.59785) < 1e-9 && !merit.mismatch);
+  assert.strictEqual(compareCutoff(140, 100, 'cgl1', 'Other posts', 'UR', '').mismatch, true);
+  assert.strictEqual(compareCutoff(30, 100, 'ntpc1', '', 'UR / EWS', '').diff, -10);
+  assert.strictEqual(compareCutoff(30, 100, 'mts', '', '', ''), null);
+  assert.strictEqual(compareCutoff(30, 100, 'mts', '', '', '25').diff, 5);
+  assert.strictEqual(compareCutoff(30, 100, 't0', '', '', ''), null);
+}
+
 console.log('All tests passed ✅');

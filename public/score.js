@@ -60,7 +60,7 @@ function gateMarks(questions) {
 }
 function evaluate(questions, scheme, countReview = true) {
   const gate = scheme.gate ? gateMarks(questions) : null;
-  return questions.map((q, i) => {
+  const list = questions.map((q, i) => {
     const rule = (scheme.rules || []).find(r => r.match.test(q.section)) || {};
     const plus = gate ? gate[i] : rule.plus ?? scheme.plus;
     let minus = rule.minus ?? scheme.minus;
@@ -68,13 +68,21 @@ function evaluate(questions, scheme, countReview = true) {
     if (gate) minus = q.numeric || q.type === 'MSQ' ? 0 : plus / 3;
     const result = judge(q, countReview);
     return { ...q, result, plus, minus, qualifying: !!rule.qualifying,
-      marks: result === 'right' ? plus : result === 'wrong' ? -minus : 0 };
+      marks: result === 'right' ? plus : result === 'wrong' ? -minus : 0, limit: rule.limit, outOf: plus };
   });
+  // parts where only some questions have to be attempted: count those towards the total, attempted ones first
+  const used = new Map();
+  [...list.filter(q => q.result !== 'skip'), ...list.filter(q => q.result === 'skip')].forEach(q => {
+    if (!q.limit) return;
+    const n = used.get(q.section) || 0; used.set(q.section, n + 1);
+    if (n >= q.limit) q.outOf = 0;
+  });
+  return list;
 }
 function tally(list) {
   const t = { total: list.length, right: 0, wrong: 0, skip: 0, check: 0, gained: 0, lost: 0, max: 0 };
   list.forEach(q => {
-    t[q.result]++; t.max += q.plus;
+    t[q.result]++; t.max += q.outOf ?? q.plus;
     if (q.marks > 0) t.gained += q.marks; else t.lost -= q.marks;
   });
   t.score = t.gained - t.lost;

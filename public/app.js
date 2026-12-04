@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id);
-let data = null, mode = 'url', isDemo = false, summary = '', shownData = null, card = null, cardData = null, autoExam = '';
+let data = null, mode = 'url', isDemo = false, summary = '', shownData = null, card = null, cardData = null, autoExam = '', keyLines = null;
 
 const fmt = n => String(Math.round(n * 100) / 100);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -18,19 +18,19 @@ const TEACHER = '<svg viewBox="0 0 64 48" aria-hidden="true">'
   + '</svg>';
 
 // Exam picker: category buttons open that category's exams
-const GROUPS = [['SSC', '🏛️'], ['Railway', '🚆'], ['Police and Intelligence', '🛡️'], ['Teaching', TEACHER], ['UGC NET', '🎓'], ['GATE', '⚙️'], ['Entrance', '📚'], ['Other', '🧮']];
+const GROUPS = [['SSC', '🏛️'], ['Railway', '🚆'], ['Police and Intelligence', '🛡️'], ['Teaching', TEACHER], ['PSU', '🏭'], ['NET (UGC / CSIR)', '🎓'], ['GATE', '⚙️'], ['Entrance', '📚'], ['Other', '🧮']];
 const customExam = { id: 'custom', group: 'Other', name: 'Enter my own marks' };
-$('exam').append(new Option('Auto-detect', 'auto'), ...[...EXAMS, customExam].map(e => new Option(e.name, e.id)));
-let openGroup = 'auto';
+$('exam').append(new Option('Select your exam', ''), ...[...EXAMS, customExam].map(e => new Option(e.name, e.id)));
+let openGroup = '';
 function pick(id) { $('exam').value = id; paintPicker(); $('exam').onchange(); }
 function paintPicker() {
   const id = $('exam').value;
-  $('cats').replaceChildren(...[['auto', '✨', 'Auto-detect'], ...GROUPS.map(([g, i]) => [g, i, g])].map(([g, icon, label], n) => {
+  $('cats').replaceChildren(...GROUPS.map(([g, icon], n) => {
     const b = el('button', `cat c${n % 8 + 1}${openGroup === g ? ' on' : ''}`); b.type = 'button'; b.dataset.g = g; b.setAttribute('aria-pressed', openGroup === g);
     const pic = el('span', '', icon);
     if (icon === TEACHER) pic.innerHTML = TEACHER; // fixed drawing defined above
-    b.append(pic, el('b', '', label));
-    b.onclick = () => { openGroup = g; if (g === 'auto') pick('auto'); else paintPicker(); };
+    b.append(pic, el('b', '', g));
+    b.onclick = () => { openGroup = g; paintPicker(); };
     return b;
   }));
   const query = $('search').value.trim().toLowerCase();
@@ -52,24 +52,23 @@ function showView(view) {
 [...$('views').children].forEach(b => { b.onclick = () => showView(b.dataset.view); });
 showView('overview');
 function currentScheme() {
-  let id = $('exam').value;
+  const id = $('exam').value;
   if (id === 'custom') {
     const plus = num($('plus').value), minus = num($('minus').value);
     return plus > 0 && minus >= 0 ? { name: 'Custom marking', plus, minus } : null;
   }
-  if (id === 'auto') id = data && detectExam(data.info.map(r => r.join(' ')).join(' | '));
   return EXAMS.find(e => e.id === id) || null;
 }
 function describe() {
   const id = $('exam').value, s = id === 'custom' ? null : currentScheme();
   const noAnswers = data && !data.questions.some(q => q.correct.length);
-  $('keyBox').hidden = !(s?.needsKey || noAnswers || $('key').value.trim());
+  $('keyBox').hidden = !(s?.needsKey || noAnswers || keyLines);
   $('custom').hidden = id !== 'custom';
   if (id === 'custom') $('scheme').textContent = 'Enter the marks from your exam notification (fractions like 1/3 work).';
-  else if (!s) $('scheme').textContent = id === 'auto' ? 'We will try to identify the exam from your sheet. You can also pick a category above.' : 'Pick your exam.';
+  else if (!s) $('scheme').textContent = 'Choose a category above, then tap your exam.';
   else {
-    let t = `${id === 'auto' ? 'Detected: ' + s.name + '. ' : ''}Correct +${fmt(s.plus)}, wrong ${minusText(s.minus)}.`;
-    if (s.gate) t = 'GATE: 1 and 2 mark questions by position. Wrong MCQ −1/3 of its marks; no negative for MSQ and NAT.';
+    let t = `Selected: ${s.name}. Correct +${fmt(s.plus)}, wrong ${minusText(s.minus)}.`;
+    if (s.gate) t = 'Selected: GATE. 1 and 2 mark questions by position. Wrong MCQ −1/3 of its marks; no negative for MSQ and NAT.';
     if (s.id === 'mts') t += ' Session 1 has no negative marking.';
     if (s.id === 'cgl2' || s.id === 'chsl2') t += ' Computer section is qualifying only.';
     if (s.id === 'alp2') t += ' Part B is qualifying only.';
@@ -83,13 +82,16 @@ function render() {
   const s = currentScheme();
   if (!s) {
     $('result').hidden = true;
-    say($('exam').value === 'custom' ? 'Please enter valid marks.' : 'We could not identify your exam. Please select it in step 2.');
+    say($('exam').value === 'custom' ? 'Please enter valid marks.' : 'Please select your exam in step 2.');
     return false;
   }
-  const keyed = $('key').value.trim() ? applyKey(data.questions, $('key').value) : { questions: data.questions, matched: null };
+  const key = keyLines && parseKey(keyLines, data.questions);
+  const keyed = key?.count ? applyKey(data.questions, key.text) : { questions: data.questions, matched: key ? 0 : null };
+  if (key) keyStatus(keyed.matched ? `✅ Matched ${keyed.matched} of ${data.questions.length} questions.`
+    : '⚠️ No answers in this file match your response sheet. Check that it is the key for your paper and session.');
   if (!keyed.questions.some(q => q.correct.length)) {
     $('result').hidden = true;
-    say(keyed.matched === 0 ? 'The answer key did not match any question. Check the question IDs or numbers.' : 'This sheet does not show correct answers. Paste the official answer key in step 2, then calculate again.');
+    say(keyed.matched === 0 ? 'The answer key did not match this response sheet. Please upload the key for your paper and session.' : 'This sheet does not show correct answers. Upload the official answer key in step 2.');
     return false;
   }
   say('');
@@ -108,7 +110,10 @@ function render() {
   ].map(([k, v, c, icon]) => { const d = el('div', 'stat ' + c); d.append(el('i', '', icon), el('b', '', v), el('span', '', k)); return d; }));
 
   const warnings = [];
-  if (keyed.matched !== null && keyed.matched < qs.length) warnings.push(`The answer key matched ${keyed.matched} of ${qs.length} questions.`);
+  if (keyed.matched === 0) warnings.push('The uploaded answer key did not match this sheet, so the answers shown in the sheet were used.');
+  else if (keyed.matched !== null && keyed.matched < qs.length) warnings.push(`The answer key matched ${keyed.matched} of ${qs.length} questions.`);
+  if (key?.count && key.byNumber) warnings.push('The answer key was matched by question number. Check a few questions to make sure the order is the same.');
+  if (key?.clash) warnings.push(`The answer key file lists two different answers for ${key.clash} question(s), perhaps because it covers more than one paper or session. Please verify them.`);
   const maxAll = tally(qs).max;
   if (s.gate && maxAll !== 100) warnings.push(`This sheet adds up to ${maxAll} marks instead of 100, so the GATE question order may differ. Verify the marks.`);
   const unchecked = qs.filter(q => q.result === 'check').length;
@@ -143,6 +148,7 @@ function render() {
   card = { total: t.total, exam: s.name, score: t.score, max: t.max, right: t.right, wrong: t.wrong, skip: t.skip, accuracy: t.accuracy, gained: t.gained, lost: t.lost,
     sections: stats, demo: isDemo, best: ranked.length > 1 ? ranked[0].name : '', weak: ranked.length > 1 ? ranked.at(-1).name : '',
     marking: $('scheme2').textContent.replace(/^[^:]*:\s*/, ''), date: new Date().toLocaleDateString('en-IN', { dateStyle: 'medium' }) };
+  showCutoff(s.id || $('exam').value, t.score, t.max);
   const detail = pattern => data.info.find(([k]) => pattern.test(k.trim()))?.[1] || '';
   if (data !== cardData) { cardData = data; $('cardName').value = detail(/^(candidate|participant|student)(['’]s)?\s*name$/i).slice(0, 40); $('cardExam').value = ''; autoExam = ''; }
   // generic marking patterns have no real exam name, so take it from the sheet
@@ -158,6 +164,58 @@ function render() {
   $('result').hidden = false;
   return true;
 }
+
+// Cutoff comparison: previous result figures from cutoffs.js, or the visitor's own number
+let cutFor = '', cutScore = 0, cutMax = 0;
+const fill = (select, values, wanted) => {
+  select.replaceChildren(...values.map(v => new Option(v, v)));
+  if (values.includes(wanted)) select.value = wanted;
+};
+function showCutoff(id, score, max) {
+  cutScore = score; cutMax = max;
+  if (id !== cutFor) {
+    cutFor = id; $('cutOwn').value = '';
+    const c = CUTOFFS[id];
+    $('cutListBox').hidden = !c?.lists || Object.keys(c.lists).length < 2;
+    $('cutCatBox').hidden = !c || !!c.none;
+    $('cutListLabel').textContent = c?.listLabel || 'List';
+    fill($('cutList'), c?.lists ? Object.keys(c.lists) : [], c?.defaultList);
+    fill($('cutCat'), c?.pct ? Object.keys(c.pct) : c?.lists ? Object.keys(c.lists[$('cutList').value]) : []);
+  }
+  paintCutoff();
+}
+function paintCutoff() {
+  const c = CUTOFFS[cutFor], list = $('cutList').value, cat = $('cutCat').value;
+  const r = compareCutoff(cutScore, cutMax, cutFor, list, cat, $('cutOwn').value);
+  const out = $('cutResult');
+  if (!r) out.replaceChildren(el('p', 'cutNone', c?.none || (c ? 'No figure is available for this choice.' : 'There is no stored cutoff for this choice. Type your own cutoff to compare.')));
+  else {
+    const over = r.diff >= -1e-9, gap = fmt(Math.abs(r.diff));
+    const title = r.kind === 'own' ? 'Your own cutoff' : r.kind === 'min' ? `Minimum qualifying marks (${fmt(r.pct)}%)` : c.year;
+    const head = el('p', 'cutHead', r.kind === 'own' ? title : `${title} · ${r.kind === 'merit' && Object.keys(c.lists).length > 1 ? list + ' · ' : ''}${cat}`);
+    const boxes = el('div', 'cutNums');
+    [['Your score', fmt(cutScore)], [r.kind === 'min' ? 'Minimum' : 'Cutoff', String(Math.round(r.cutoff * 1000) / 1000)], ['Difference', (over ? '+' : '−') + gap]]
+      .forEach(([k, v]) => { const d = el('div'); d.append(el('b', '', v), el('span', '', k)); boxes.append(d); });
+    const verdict = el('p', 'cutVerdict ' + (r.mismatch ? 'warn' : over ? 'up' : 'down'),
+      r.mismatch ? `⚠️ Your sheet is out of ${fmt(cutMax)} but this cutoff is out of ${c.outOf}, so they may not be comparable.`
+        : r.diff === 0 ? '✅ Your score is exactly at this mark.'
+        : over ? `✅ Your score is ${gap} marks above this ${r.kind === 'min' ? 'minimum' : 'cutoff'}.`
+        : `❌ Your score is ${gap} marks below this ${r.kind === 'min' ? 'minimum' : 'cutoff'}.`);
+    const meter = el('div', 'cutMeter'), bar = el('i'), pin = el('u');
+    const at = v => Math.max(0, Math.min(100, cutMax ? 100 * v / cutMax : 0)) + '%';
+    bar.style.width = at(cutScore); bar.className = over ? 'up' : 'down'; pin.style.left = at(r.cutoff); meter.append(bar, pin);
+    out.replaceChildren(head, boxes, meter, verdict);
+  }
+  const own = r?.kind === 'own';
+  $('cutNote').textContent = own || !c || c.none ? '' : [c.pct ? 'This is only the minimum to qualify, not the selection cutoff.' : 'This is a past result, not a prediction for your exam.', c.note].filter(Boolean).join(' ');
+  $('cutSource').replaceChildren();
+  if (!own && c?.source) {
+    const a = el('a', '', c.source.label); a.href = c.source.url; a.target = '_blank'; a.rel = 'noopener';
+    $('cutSource').append('Source: ', a, ` (checked ${CUTOFFS_CHECKED})`);
+  }
+}
+$('cutList').onchange = () => { fill($('cutCat'), Object.keys(CUTOFFS[cutFor].lists[$('cutList').value]), $('cutCat').value); paintCutoff(); };
+$('cutCat').onchange = $('cutOwn').oninput = () => paintCutoff();
 
 function setMode(m) {
   mode = m; say('');
@@ -176,7 +234,33 @@ $('file').onchange = showFile;
   e.preventDefault();
   if (n === 'drop' && e.dataTransfer.files.length) { $('file').files = e.dataTransfer.files; showFile(); }
 }));
-['exam', 'plus', 'minus', 'key'].forEach(id => $(id).onchange = () => { if (data) render(); else describe(); });
+['exam', 'plus', 'minus'].forEach(id => $(id).onchange = () => { if (data) render(); else describe(); });
+
+// Answer key upload: the file is read on the visitor's device
+const KEY_HELP = 'Download the answer key from the official exam website and upload it. No typing needed.';
+const keyStatus = text => { $('keyMsg').textContent = text; };
+function clearKey() {
+  keyLines = null; $('keyFile').value = ''; $('keyClear').hidden = true;
+  $('keyName').textContent = '📎 Tap to choose, or drop the answer key file here';
+  keyStatus(KEY_HELP);
+}
+async function useKeyFile(file) {
+  if (!file) return;
+  clearKey(); say(''); keyStatus('Reading the answer key…');
+  try {
+    keyLines = await readKeyFile(file);
+    $('keyName').textContent = '📄 ' + file.name; $('keyClear').hidden = false;
+    keyStatus('Answer key added. Press "Calculate my score".');
+  } catch (err) { keyStatus('⚠️ ' + err.message); }
+  if (data && render() && keyLines) $('result').scrollIntoView({ behavior: 'smooth' });
+}
+$('keyFile').onchange = () => useKeyFile($('keyFile').files[0]);
+['dragover', 'drop'].forEach(n => $('keyDrop').addEventListener(n, e => {
+  e.preventDefault();
+  if (n === 'drop' && e.dataTransfer.files.length) useKeyFile(e.dataTransfer.files[0]);
+}));
+$('keyClear').onclick = () => { clearKey(); if (data) render(); else describe(); };
+clearKey();
 
 async function analyze(getBody, demo) {
   $('go').disabled = $('demo').disabled = true; $('go').textContent = 'Calculating… please wait';
@@ -195,10 +279,11 @@ $('form').onsubmit = e => {
   e.preventDefault();
   const url = $('url').value.trim(), file = $('file').files[0];
   if (mode === 'url' ? !url : !file) return say(mode === 'url' ? 'Please paste your response sheet link.' : 'Please choose your saved HTML file.');
+  if (!currentScheme()) return say($('exam').value === 'custom' ? 'Please enter valid marks.' : 'Please select your exam in step 2.');
   analyze(async () => mode === 'url' ? { url } : { html: await file.text() }, false);
 };
 $('demo').onclick = () => {
-  $('key').value = ''; openGroup = 'auto'; pick('auto');
+  clearKey(); openGroup = 'SSC'; pick('cgl1');
   analyze(async () => ({ html: await (await fetch('/demo.html')).text() }), true);
 };
 async function saveHtml() {
@@ -251,7 +336,7 @@ function openQuestion(i) {
 const say2 = text => { $('saveMsg').textContent = text; };
 let downloads = null;
 if (window.claude?.use) {
-  $('save').hidden = $('saveImage').hidden = true;
+  $('save').hidden = $('saveImage').hidden = $('shareImage').hidden = true; // the preview cannot open the share menu
   window.claude.use('downloads').then(d => {
     downloads = d; $('save').hidden = $('saveImage').hidden = !d;
     if (!d) say2('Saving is not available in this view.');
@@ -266,13 +351,36 @@ function paintCard() { if (card) drawCard($('shot'), { ...card, name: $('cardNam
 $('cardName').oninput = paintCard;
 $('cardExam').oninput = paintCard;
 $('cardName').onkeydown = $('cardExam').onkeydown = e => { if (e.key === 'Enter') e.preventDefault(); };
-$('saveImage').onclick = () => {
-  const note = text => { $('imageMsg').textContent = text; };
+const cardNote = text => { $('imageMsg').textContent = text; };
+const cardFile = () => `scoremeter-scorecard${isDemo ? '-demo' : ''}.png`;
+function cardReady() {
   const empty = ['cardName', 'cardExam'].find(id => !$(id).value.trim());
-  if (empty) { $(empty).focus(); return note(empty === 'cardName' ? 'Please type your name first.' : 'Please type your exam name first.'); }
+  if (empty) { $(empty).focus(); cardNote(empty === 'cardName' ? 'Please type your name first.' : 'Please type your exam name first.'); }
+  return !empty;
+}
+// built synchronously: phones only open the share menu straight from the tap
+function cardBlob() {
+  const bytes = atob($('shot').toDataURL('image/png').split(',')[1]);
+  return new Blob([Uint8Array.from(bytes, ch => ch.charCodeAt(0))], { type: 'image/png' });
+}
+$('shareImage').onclick = async () => {
+  if (!cardReady()) return;
+  const blob = cardBlob();
+  const share = { files: [new File([blob], cardFile(), { type: 'image/png' })], title: 'My ScoreMeter scorecard',
+    text: `My score estimate${isDemo ? ' (demo data)' : ''} from ScoreMeter: https://scoremeter.onrender.com` };
+  if (navigator.canShare?.({ files: share.files })) {
+    try { await navigator.share(share); return cardNote(''); }
+    catch (e) { if (e.name === 'AbortError') return cardNote(''); }
+  }
+  try { await saveFile(cardFile(), blob); cardNote('This browser cannot share images directly, so the scorecard was saved. Attach it in WhatsApp or Telegram.'); }
+  catch { cardNote('Could not share here. Try again in your phone browser.'); }
+};
+$('saveImage').onclick = () => {
+  const note = cardNote;
+  if (!cardReady()) return;
   $('shot').toBlob(async blob => {
     if (!blob) return note('Could not create the image.');
-    try { await saveFile(`scoremeter-scorecard${isDemo ? '-demo' : ''}.png`, blob); note('Scorecard saved.'); }
+    try { await saveFile(cardFile(), blob); note('Scorecard saved.'); }
     catch (e) { note(e?.code === 'declined' ? 'Saving was cancelled.' : 'Could not save here. Try again in a browser.'); }
   }, 'image/png');
 };
@@ -282,7 +390,7 @@ $('copy').onclick = async () => {
   setTimeout(() => { $('copy').textContent = '📋 Copy summary'; }, 2000);
 };
 $('again').onclick = () => {
-  $('form').reset(); $('cardName').value = $('cardExam').value = ''; card = cardData = null; autoExam = ''; openGroup = 'auto'; showView('overview'); paintPicker(); say2(''); data = null; $('result').hidden = true; showFile(); setMode('url'); describe(); scrollTo({ top: 0, behavior: 'smooth' });
+  $('form').reset(); $('cardName').value = $('cardExam').value = ''; card = cardData = null; cutFor = ''; autoExam = ''; openGroup = ''; clearKey(); showView('overview'); paintPicker(); say2(''); data = null; $('result').hidden = true; showFile(); setMode('url'); describe(); scrollTo({ top: 0, behavior: 'smooth' });
 };
 paintPicker();
 describe();

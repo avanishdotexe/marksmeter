@@ -10,7 +10,7 @@ function sectionStats(qs) {
 }
 /* max = score gained + marks lost on wrong/skipped/unchecked questions (negative marks shown separately) */
 function breakdown(list) {
-  const sum = r => list.filter(q => q.result === r).reduce((a, q) => a + q.plus, 0);
+  const sum = r => list.filter(q => q.result === r).reduce((a, q) => a + (q.outOf ?? q.plus), 0);
   return { gained: sum('right'), wrong: sum('wrong'), skipped: sum('skip'), unchecked: sum('check'),
     negative: tally(list).lost };
 }
