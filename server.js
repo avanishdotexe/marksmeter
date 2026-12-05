@@ -64,7 +64,8 @@ const FILES = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/ja
   '/keyfile.js': ['keyfile.js', 'text/javascript'],
   '/cutoffs.js': ['cutoffs.js', 'text/javascript'],
   '/config.js': ['config.js', 'text/javascript'], '/wake.js': ['wake.js', 'text/javascript'], '/sw.js': ['sw.js', 'text/javascript'], '/demo.html': ['demo.html', 'text/html'],
-  '/robots.txt': ['robots.txt', 'text/plain'], '/sitemap.xml': ['sitemap.xml', 'application/xml'] };
+  '/robots.txt': ['robots.txt', 'text/plain'],
+  '/favicon.ico': ['favicon.ico', 'image/x-icon'], '/icon.svg': ['icon.svg', 'image/svg+xml'], '/icon-180.png': ['icon-180.png', 'image/png'], '/icon-192.png': ['icon-192.png', 'image/png'], '/sitemap.xml': ['sitemap.xml', 'application/xml'] };
 
 http.createServer(async (req, res) => {
   const route = req.url.split('?')[0];
@@ -102,5 +103,5 @@ http.createServer(async (req, res) => {
   }
   const f = FILES[route];
   if (!f) return send(res, 404, 'text/plain', 'Not found');
-  send(res, 200, f[1] + '; charset=utf-8', fs.readFileSync(path.join(__dirname, 'public', f[0])));
+  send(res, 200, f[1] + (/^(text|application\/xml|image\/svg)/.test(f[1]) ? '; charset=utf-8' : ''), fs.readFileSync(path.join(__dirname, 'public', f[0])));
 }).listen(PORT, () => console.log(`Running at http://localhost:${PORT}`));
