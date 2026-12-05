@@ -42,3 +42,7 @@ while the server wakes up.
 ## Cutoffs and sharing
 
 Previous cutoffs and minimum qualifying marks are in `public/cutoffs.js`. Update that file after each new result, keep the source link and change `CUTOFFS_CHECKED`. The share button uses the phone share menu (needs HTTPS) and saves the image where that is not supported.
+
+## One address for Google
+
+The API service redirects every page address (not /api) to the first address in `SITE_ORIGIN`, so Google sees one website. Set the Render health check path of the API service to `/api/health`.

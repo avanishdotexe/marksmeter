@@ -63,7 +63,8 @@ const FILES = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/ja
   '/card.js': ['card.js', 'text/javascript'],
   '/keyfile.js': ['keyfile.js', 'text/javascript'],
   '/cutoffs.js': ['cutoffs.js', 'text/javascript'],
-  '/config.js': ['config.js', 'text/javascript'], '/wake.js': ['wake.js', 'text/javascript'], '/sw.js': ['sw.js', 'text/javascript'], '/demo.html': ['demo.html', 'text/html'] };
+  '/config.js': ['config.js', 'text/javascript'], '/wake.js': ['wake.js', 'text/javascript'], '/sw.js': ['sw.js', 'text/javascript'], '/demo.html': ['demo.html', 'text/html'],
+  '/robots.txt': ['robots.txt', 'text/plain'], '/sitemap.xml': ['sitemap.xml', 'application/xml'] };
 
 http.createServer(async (req, res) => {
   const route = req.url.split('?')[0];
@@ -89,6 +90,15 @@ http.createServer(async (req, res) => {
       send(res, 400, 'application/json', JSON.stringify({ error: msg }));
     }
     return;
+  }
+  // This server is the API only. Its own address sends visitors (and Google) to the website so there is one page, not two copies
+  const host = (req.headers.host || '').toLowerCase();
+  if (SITES.length && !SITES.some(site => new URL(site).host.toLowerCase() === host)) {
+    if (route === '/sw.js') { // an old copy of the app on this address removes itself
+      return send(res, 200, 'text/javascript; charset=utf-8', "self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.map(c=>caches.delete(c)))).then(()=>self.registration.unregister())));");
+    }
+    res.writeHead(301, { Location: SITES[0] + req.url, 'Cache-Control': 'no-cache', 'X-Robots-Tag': 'noindex' });
+    return res.end();
   }
   const f = FILES[route];
   if (!f) return send(res, 404, 'text/plain', 'Not found');
