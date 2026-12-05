@@ -250,3 +250,5 @@ footer small{font-size:.8rem;color:inherit}footer small b{font-weight:600;color:
 .cutNone{margin:10px 0 0}
 @media print{#cutControls{display:none!important}.cutMeter,.cutMeter i,.cutMeter u{-webkit-print-color-adjust:exact;print-color-adjust:exact}.cutMeter u{background:#000}}
 #cutCard .hint:empty{display:none}
+
+.sattempt{font-weight:700;margin:4px 0 10px;font-size:.95rem}.cutPast{font-size:.85rem;margin:8px 0 0;opacity:.85}

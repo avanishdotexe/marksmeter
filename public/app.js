@@ -172,7 +172,7 @@ const fill = (select, values, wanted) => {
   if (values.includes(wanted)) select.value = wanted;
 };
 function showCutoff(id, score, max) {
-  cutScore = score; cutMax = max;
+  cutScore = score; cutMax = max; $('cutOwn').max = max;
   if (id !== cutFor) {
     cutFor = id; $('cutOwn').value = '';
     const c = CUTOFFS[id];
@@ -186,32 +186,46 @@ function showCutoff(id, score, max) {
 }
 function paintCutoff() {
   const c = CUTOFFS[cutFor], list = $('cutList').value, cat = $('cutCat').value;
-  const r = compareCutoff(cutScore, cutMax, cutFor, list, cat, $('cutOwn').value);
-  const out = $('cutResult');
+  const typed = $('cutOwn').value.trim(), typedNum = Number(typed);
+  const out = $('cutResult'), num = v => String(Math.round(v * 100) / 100);
+  // an own cutoff must be a number between 0 and the total marks of this paper
+  if (typed !== '' && (!Number.isFinite(typedNum) || typedNum < 0 || typedNum > cutMax)) {
+    out.replaceChildren(el('p', 'cutVerdict warn', `⚠️ Please type a cutoff between 0 and ${fmt(cutMax)}, the total marks of this paper.`));
+    $('cutNote').textContent = ''; $('cutSource').replaceChildren();
+    return;
+  }
+  const r = compareCutoff(cutScore, cutMax, cutFor, list, cat, typed);
   if (!r) out.replaceChildren(el('p', 'cutNone', c?.none || (c ? 'No figure is available for this choice.' : 'There is no stored cutoff for this choice. Type your own cutoff to compare.')));
   else {
-    const over = r.diff >= -1e-9, gap = fmt(Math.abs(r.diff));
-    const title = r.kind === 'own' ? 'Your own cutoff' : r.kind === 'min' ? `Minimum qualifying marks (${fmt(r.pct)}%)` : c.year;
+    const multi = r.kind === 'merit' && r.points.length > 1;
+    const title = r.kind === 'own' ? 'Your own cutoff' : r.kind === 'min' ? `Pass mark (${fmt(r.pct)}%)` : multi ? `Expected cutoff this year · based on ${r.points.map(p => p.year).join(' + ')}` : `Expected cutoff this year · based on ${r.points[0].year} only`;
     const head = el('p', 'cutHead', r.kind === 'own' ? title : `${title} · ${r.kind === 'merit' && Object.keys(c.lists).length > 1 ? list + ' · ' : ''}${cat}`);
     const boxes = el('div', 'cutNums');
-    [['Your score', fmt(cutScore)], [r.kind === 'min' ? 'Minimum' : 'Cutoff', String(Math.round(r.cutoff * 1000) / 1000)], ['Difference', (over ? '+' : '−') + gap]]
+    [['Your score', fmt(cutScore)], [r.kind === 'merit' ? 'Expected cutoff' : r.kind === 'min' ? 'Pass mark' : 'Cutoff', num(r.cutoff)], ['Difference', (r.diff >= -1e-9 ? '+' : '−') + num(Math.abs(r.diff))]]
       .forEach(([k, v]) => { const d = el('div'); d.append(el('b', '', v), el('span', '', k)); boxes.append(d); });
-    const verdict = el('p', 'cutVerdict ' + (r.mismatch ? 'warn' : over ? 'up' : 'down'),
-      r.mismatch ? `⚠️ Your sheet is out of ${fmt(cutMax)} but this cutoff is out of ${c.outOf}, so they may not be comparable.`
-        : r.diff === 0 ? '✅ Your score is exactly at this mark.'
-        : over ? `✅ Your score is ${gap} marks above this ${r.kind === 'min' ? 'minimum' : 'cutoff'}.`
-        : `❌ Your score is ${gap} marks below this ${r.kind === 'min' ? 'minimum' : 'cutoff'}.`);
+    const over = r.diff >= -1e-9, gap = num(Math.abs(r.diff)), word = r.kind === 'merit' ? 'expected cutoff' : r.kind === 'min' ? 'pass mark' : 'cutoff';
+    let text, tone = over ? 'up' : 'down';
+    if (r.mismatch) { tone = 'warn'; text = `⚠️ Your sheet is out of ${fmt(cutMax)} but this cutoff is out of ${c.outOf}, so they may not be comparable.`; }
+    else if (r.kind === 'merit' && multi && cutScore >= r.high) text = `✅ Your score is above every past cutoff we have (highest ${num(r.high)}).`;
+    else if (r.kind === 'merit' && multi && cutScore < r.low) text = `❌ Your score is below even the lowest past cutoff (${num(r.low)}). It will be difficult.`;
+    else if (r.kind === 'merit' && multi && !over) { tone = 'warn'; text = `⚠️ Borderline: ${gap} marks below the ${word}, but above the lowest past cutoff (${num(r.low)}).`; }
+    else if (r.kind === 'merit' && multi) { tone = 'warn'; text = `🟡 ${gap} marks above the ${word}, but below the highest past cutoff (${num(r.high)}). Close fight.`; }
+    else text = r.diff === 0 ? '✅ Your score is exactly at this mark.' : over ? `✅ Your score is ${gap} marks above the ${word}.` : `❌ Your score is ${gap} marks below the ${word}.`;
     const meter = el('div', 'cutMeter'), bar = el('i'), pin = el('u');
     const at = v => Math.max(0, Math.min(100, cutMax ? 100 * v / cutMax : 0)) + '%';
     bar.style.width = at(cutScore); bar.className = over ? 'up' : 'down'; pin.style.left = at(r.cutoff); meter.append(bar, pin);
-    out.replaceChildren(head, boxes, meter, verdict);
+    out.replaceChildren(head, boxes, meter, el('p', 'cutVerdict ' + tone, text));
+    if (r.kind === 'merit') out.append(el('p', 'cutPast', 'Past cutoffs: ' + r.points.map(p => `${p.year}: ${num(p.value)}`).join('  ·  ') + (multi ? `  ·  Range ${num(r.low)} to ${num(r.high)}` : '')));
   }
   const own = r?.kind === 'own';
-  $('cutNote').textContent = own || !c || c.none ? '' : [c.pct ? 'This is only the minimum to qualify, not the selection cutoff.' : 'This is a past result, not a prediction for your exam.', c.note].filter(Boolean).join(' ');
+  $('cutNote').textContent = own || !c || c.none ? '' : [c.pct ? '' : 'This is an estimate from past results, not an official figure. The real cutoff depends on how hard the paper is and how many people apply.' + (r?.points?.length > 1 ? ' The latest year counts the most.' : ''), c.note].filter(Boolean).join(' ');
   $('cutSource').replaceChildren();
   if (!own && c?.source) {
-    const a = el('a', '', c.source.label); a.href = c.source.url; a.target = '_blank'; a.rel = 'noopener';
-    $('cutSource').append('Source: ', a, ` (checked ${CUTOFFS_CHECKED})`);
+    $('cutSource').append('Source: ');
+    const link = s => { const a = el('a', '', s.label); a.href = s.url; a.target = '_blank'; a.rel = 'noopener'; return a; };
+    $('cutSource').append(link(c.source));
+    (c.hist || []).forEach(h => $('cutSource').append(` · ${h.year}: `, link(h.source)));
+    $('cutSource').append(` (checked ${CUTOFFS_CHECKED})`);
   }
 }
 $('cutList').onchange = () => { fill($('cutCat'), Object.keys(CUTOFFS[cutFor].lists[$('cutList').value]), $('cutCat').value); paintCutoff(); };

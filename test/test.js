@@ -113,9 +113,14 @@ EXAMS.filter(e => e.id.startsWith('csir')).forEach(e => {
   assert.strictEqual(CUTOFFS.gate.lists.CS.General, 30);
   assert.strictEqual(CUTOFFS.csirlife.lists.JRF.UR, 133);
   const merit = compareCutoff(140, 200, 'cgl1', 'Other posts', 'UR', '');
-  assert.ok(merit.kind === 'merit' && Math.abs(merit.diff - 3.59785) < 1e-9 && !merit.mismatch);
+  assert.ok(merit.kind === 'merit' && !merit.mismatch && merit.points.length === 2);
+  assert.ok(Math.abs(merit.cutoff - (153.18981 + 2 * 136.40215) / 3) < 1e-9, 'newest year counts double');
+  assert.strictEqual(merit.high, 153.18981); assert.strictEqual(merit.low, 136.40215);
+  assert.strictEqual(compareCutoff(100, 100, 'gate', 'CS', 'General', '').points.length, 3, 'GATE CS has three years');
+  assert.strictEqual(compareCutoff(100, 100, 'gate', 'MA', 'General', '').points.length, 2, 'GATE MA misses 2025');
+  assert.strictEqual(compareCutoff(100, 200, 'sscje1', 'Civil', 'UR', '').points.length, 1);
   assert.strictEqual(compareCutoff(140, 100, 'cgl1', 'Other posts', 'UR', '').mismatch, true);
-  assert.strictEqual(compareCutoff(30, 100, 'ntpc1', '', 'UR / EWS', '').diff, -10);
+  assert.strictEqual(compareCutoff(30, 100, 'stet1', '', 'General', '').diff, -20);
   assert.strictEqual(compareCutoff(30, 100, 'mts', '', '', ''), null);
   assert.strictEqual(compareCutoff(30, 100, 'mts', '', '', '25').diff, 5);
   assert.strictEqual(compareCutoff(30, 100, 't0', '', '', ''), null);

@@ -79,48 +79,61 @@ const CUTOFFS = (() => {
     source: src('Official: GATE 2026, IIT Guwahati', 'https://gate2026.iitg.ac.in/cut-off.html'),
     lists: Object.fromEntries(gate.split(' ').map(p => { const [code, v] = p.split(':'); return [code, row(['General', 'OBC-NCL / EWS', 'SC / ST / PwD'], v.split(',').map(Number))]; })) };
 
-  // Minimum qualifying percentages. Passing them does not mean selection.
+  // Qualify-only exams: passing is the only goal, so the minimum percentage is the cutoff
   const min = (ids, pct, source, note) => ids.split(' ').forEach(id => { out[id] = { pct, source, note }; });
-  min('cgl2 chsl2 gd cpo2 sscje2 selpost imd1 imd2', { 'UR': 30, 'OBC / EWS': 25, 'Others': 20 },
-    src('Usual SSC rule, as reported for SSC JE 2025', 'https://news.careers360.com/ssc-je-final-result-2025-out-at-ssc-gov-in-1701-shortlisted-for-document-verification-statistics-qualifying-marks'),
-    'SSC may apply this to each paper or section separately. The merit cutoff is higher and depends on the post or state.');
-  const RRB = src('Careers360 (news report). RRB cutoffs differ by zone', 'https://competition.careers360.com/articles/rrb-ntpc-cut-off');
-  min('ntpc1 ntpc2 alp1 alp2 rrbje1 rrbje2 rrbtech rrbpara', { 'UR / EWS': 40, 'OBC-NCL': 30, 'SC': 30, 'ST': 25 }, RRB,
-    'The merit cutoff differs for every RRB zone and post. Type your zone’s cutoff below to compare.');
-  min('groupd', { 'UR / EWS': 40, 'OBC-NCL / SC / ST': 30 }, src('Testbook (coaching site)', 'https://testbook.com/news/rrb-group-d-qualifying-marks-2026/'),
-    'The merit cutoff differs for every RRB zone. Type your zone’s cutoff below to compare.');
-  min('rpf rpfsi', { 'UR / OBC': 35, 'SC / ST': 30 }, src('Careers360 (news report)', 'https://competition.careers360.com/articles/rpf-constable-cut-off'),
-    'The merit cutoff differs by group, category and male or female.');
-  min('ibacio', { 'UR': 35, 'OBC / EWS': 34, 'SC / ST': 33 },
-    src('Careers360 report on the IB ACIO 2025 notification', 'https://news.careers360.com/ib-acio-2025-application-begins-for-3717-grade-2-executive-post-apply-by-august-10-cut-off-mark-category-wise-exam-patter-tier-1-2'),
-    'Shortlisting for Tier 2 usually needs a higher score.');
-  min('ibsa', { 'UR / EWS': 30, 'OBC': 28, 'SC / ST': 25 }, src('Testbook (coaching site), 2025 recruitment', 'https://testbook.com/ib-security-assistant/cut-off'),
-    'Shortlisting for Tier 2 usually needs a higher score.');
-  min('upco', { 'All candidates': 40 }, src('Careers360, earlier recruitment', 'https://news.careers360.com/up-police-recruitement-2025-result-out-computer-operator-grade-a-si-asi-posts-uppbpb-gov-in-qualify-mark-35-pc-physical-test'),
-    'The earlier recruitment also needed 35% in each subject. Its paper pattern may differ from the current one.');
-  min('dsssbprt dsssb dsssbpgt', { 'UR / EWS': 40, 'OBC (Delhi)': 35, 'SC / ST / PwBD': 30 },
-    src('Official: DSSSB FAQ', 'https://dsssb.delhi.gov.in/faqs/692?page=1'),
-    'The merit cutoff differs for every post code. Check your post’s advertisement.');
   min('stet1 stet2', { 'General': 50, 'BC': 45.5, 'EBC': 42.5, 'SC / ST / PwD / Female': 40 },
     src('Careers360, Bihar STET 2025 result', 'https://news.careers360.com/bihar-stet-result-2025-out-for-4-42-lakh-candidates-download-on-bsebstet-org-paper-1-2-57-96-percent-qualify-passing-marks'),
-    'This is the pass mark of the eligibility test.');
-  min('tre4', { 'General': 40, 'BC / EBC': 36.5, 'SC / ST / PwD': 32 },
-    src('Careers360 report on an earlier BPSC TRE', 'https://news.careers360.com/bpsc-tre-20-result-date-cut-off-qualifying-marks-tie-breaking-rules-announced-omr-bpsc-bih-nic-in'),
-    'Sources differ for some categories. The merit cutoff differs by subject, class level and district.');
-  min('ugcnet', { 'General': 40, 'Reserved categories': 35 }, src('Careers360 (news report)', 'https://competition.careers360.com/articles/ugc-net-qualifying-marks'),
-    'Passing this does not mean NET or JRF. Those cutoffs are percentile based, differ by subject and are much higher.');
+    'This is the pass mark of the eligibility test, so there is no merit cutoff above it.');
 
+  // Earlier results, oldest first. The newest result is in .lists and the estimate leans towards it.
+  const gateTable = text => Object.fromEntries(text.split(' ').map(p => { const [code, v] = p.split(':'); return [code, row(['General', 'OBC-NCL / EWS', 'SC / ST / PwD'], v.split(',').map(Number))]; }));
+  out.cgl1.hist = [{ year: '2024', source: src('Careers360', 'https://news.careers360.com/ssc-cgl-tier-1-result-2024-out-186509-declared-qualified-category-wise-cut-offs-for-all-posts/amp'),
+    lists: lists(SSC8, {
+      'Other posts': [153.18981, 146.26291, 142.01963, 126.45554, 111.8893, 69.92674, 113.10008, 64.79156, 102.97465, 45.74],
+      'JSO': [167.02061, 160.65216, 161.73406, 143.53855, 135.23007, null, 133.35717, 95.45162, 122.51903],
+      'SI Grade-II': [170.65672, 161.13462, 163.50858, null, 134.49545, null, null, 60.66162, 92.05218, 40.30795] }) }];
+  out.chsl1.hist = [{ year: '2024', source: src('Physics Wallah', 'https://www.pw.live/ssc/exams/ssc-chsl-cut-off'),
+    lists: lists(SSC8, { 'LDC / JSA': [157.36168, 156.61665, 150.51731, 139.68408, 129.44568] }) }];
+  out.cpo1.hist = [{ year: '2024', source: src('Careers360', 'https://news.careers360.com/ssc-cpo-2024-paper-1-result-out-at-sscgovin-category-wise-cut-off-marks/amp'),
+    lists: lists(CAT6, {
+      Male: [119.80335, 113.50911, 111.4352, 89.8581, 82.6568, 40.07024],
+      Female: [135.27003, 128.64348, 127.40295, 106.75022, 98.10614, 42.69427] }) }];
+  out.gate.hist = [
+    { year: '2024', source: src('Careers360', 'https://news.careers360.com/gate-cut-off-2025-qualifying-marks-increase-for-civil-chemical-engineering-branch-wise-cut-offs-mtech-admission/amp'),
+      lists: gateTable('AE:33.3,29.9,22.1 AG:25,22.5,16.6 AR:41.5,37.3,27.6 BM:25,22.5,16.6 BT:38.9,35,25.9 CE:28.3,25.4,18.8 CH:25,22.5,16.6 CS:27.6,24.8,18.4 CY:25.2,22.6,16.7 DA:37.1,33.3,24.7 EC:25,22.5,16.6 EE:25.7,23.1,17.1 ES:37.9,34.1,25.2 EY:35.8,32.2,23.8 GE:41.1,36.9,27.4 GG-1:42,37.8,28 GG-2:49,44.1,32.6 IN:32.7,29.4,21.8 MA:25,22.5,16.6 ME:28.6,25.7,19 MN:25,22.5,16.6 MT:41,36.9,27.3 NM:25.1,22.5,16.7 PE:42.6,38.3,28.4 PH:32,28.8,21.3 PI:30.5,27.4,20.3 ST:26.6,23.9,17.7 TF:28.1,25.2,18.7 XE:36.2,32.5,24.1 XH-C1:37,33.3,24.6 XH-C2:48,43.2,32 XH-C3:49.7,44.7,33.1 XH-C4:39.3,35.3,26.1 XH-C5:52.7,47.4,35.1 XH-C6:36,32.4,24 XL:29.3,26.3,19.5') },
+    { year: '2025', source: src('Careers360 (only 7 papers found)', 'https://news.careers360.com/gate-cut-off-2025-qualifying-marks-increase-for-civil-chemical-engineering-branch-wise-cut-offs-mtech-admission/amp'),
+      lists: gateTable('CE:29.3,26.4,19.8 CH:27.7,24.9,18.4 CS:29.2,26.2,19.4 CY:25,22.5,16.6 DA:29,26.1,19.3 EC:25,22.5,16.6 XH-C1:40,36,26.6') }];
+  Object.values(out).forEach(c => { if (c.lists) c.yr = c.year.match(/\d{4}/)[0]; });
+
+  // No usable previous cutoff: say why, and the visitor can still type their own number
   const none = (ids, why) => ids.split(' ').forEach(id => { out[id] = { none: why }; });
-  none('mts', 'SSC MTS cutoffs differ by state or region and age group, so there is no single number.');
-  none('dpmts ibmts', 'We could not confirm a reliable previous cutoff for this exam.');
+  const NOPREV = 'We do not have a confirmed previous-year cutoff for this exam yet, so no estimate is shown. You can type your own expected cutoff below.';
+  none('cgl2 chsl2 cpo2 sscje2 selpost imd1 imd2', NOPREV);
+  none('mts', 'SSC MTS cutoffs differ by state or region and age group, so there is no single number. Type your own cutoff below.');
+  none('gd', 'SSC GD cutoffs are state-wise and differ for male, female and each category, so there is no single number. Type your state\'s cutoff below.');
+  none('ntpc1 ntpc2 alp1 alp2 rrbje1 rrbje2 rrbtech rrbpara groupd', 'RRB cutoffs differ for every zone and post, so there is no single number. Type your zone\'s cutoff below.');
+  none('rpf rpfsi ibacio ibsa upco dsssbprt dsssb dsssbpgt tre4', NOPREV);
+  none('ugcnet', 'UGC NET cutoffs are percentile based and change in every session, so we do not estimate them.');
+  none('dpmts ibmts', NOPREV);
   none('bhelet sailmt iocl pgcildt aaiatc cilmt ntpcae belpe hpclje ongccbt nalco fciag3',
-    'These cutoffs change with the discipline, post, zone and recruitment, and we do not have a confirmed figure.');
+    'These cutoffs change with the discipline, post, zone and recruitment, and we do not have a confirmed figure. Type your own cutoff below.');
   none('cuetug cuetpg', 'CUET has no common cutoff. Each university and course sets its own.');
   none('jee cat', 'This exam publishes percentile cutoffs, which cannot be compared directly with marks.');
   return out;
 })();
 
-// What to compare with: the chosen list and category, or the minimum percentage turned into marks
+// Expected cutoff = weighted average of the past results (newest counts most). Range = lowest to highest past value.
+function estimateCutoff(c, list, category) {
+  const latest = c.lists[list]?.[category];
+  if (latest == null) return null;
+  const points = [...(c.hist || []).map(h => ({ year: h.year, value: h.lists[list]?.[category] })), { year: c.yr, value: latest }].filter(p => p.value != null);
+  let weight = 0, sum = 0;
+  points.forEach((p, i) => { weight += i + 1; sum += (i + 1) * p.value; });
+  const values = points.map(p => p.value);
+  return { expected: sum / weight, low: Math.min(...values), high: Math.max(...values), points };
+}
+
+// What to compare with: the visitor's own number, the pass mark (qualify-only exams) or the expected cutoff
 function compareCutoff(score, max, id, list, category, own) {
   if (own !== '' && own != null && Number.isFinite(Number(own))) return { kind: 'own', cutoff: Number(own), diff: score - Number(own) };
   const c = CUTOFFS[id];
@@ -131,9 +144,9 @@ function compareCutoff(score, max, id, list, category, own) {
     const cutoff = max * pct / 100;
     return { kind: 'min', cutoff, pct, diff: score - cutoff };
   }
-  const cutoff = c.lists[list]?.[category];
-  if (cutoff == null) return null;
-  return { kind: 'merit', cutoff, diff: score - cutoff, mismatch: Math.abs(max - c.outOf) > .01 };
+  const e = estimateCutoff(c, list, category);
+  if (!e) return null;
+  return { kind: 'merit', cutoff: e.expected, low: e.low, high: e.high, points: e.points, diff: score - e.expected, mismatch: Math.abs(max - c.outOf) > .01 };
 }
 
-if (typeof module !== 'undefined') module.exports = { CUTOFFS, CUTOFFS_CHECKED, compareCutoff };
+if (typeof module !== 'undefined') module.exports = { CUTOFFS, CUTOFFS_CHECKED, compareCutoff, estimateCutoff };

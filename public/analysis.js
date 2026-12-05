@@ -106,7 +106,7 @@ function renderAnalysis(qs, stats, t, scheme) {
     ['right', 'wrong', 'check', 'skip'].forEach(k => { const part = el('i', k); part.style.width = 100 * x[k] / x.total + '%'; bar.append(part); });
     [['right', `✓ ${x.right} correct`], ['wrong', `✕ ${x.wrong} wrong`], ['skip', `– ${x.skip} skipped`]].forEach(([k, label]) => chips.append(el('span', k, label)));
     if (x.check) chips.append(el('span', 'check', `${x.check} to check`));
-    box.append(el('h3', '', x.name), ring, el('p', 'smarks', `${fmt(x.score)} / ${fmt(x.max)}`), bar, chips,
+    box.append(el('h3', '', x.name), ring, el('p', 'smarks', `${fmt(x.score)} / ${fmt(x.max)}`), el('p', 'sattempt', `✍️ Attempted ${x.attempted} / ${x.total} (${fmt(x.attemptRate)}%)`), bar, chips,
       el('small', '', `${fmt(x.accuracy)}% accuracy${x.qualifying ? ' · Qualifying only (not in total)' : ''}`));
     return box;
   }));
